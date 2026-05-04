@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MERIDIAN ESCAPE
 
-## Getting Started
+A mini AI conversation game built to learn vibe coding.
 
-First, run the development server:
+You are the last crew member awake on the USS Meridian. The ship AI — ARIA — has malfunctioned and locked everything down. The reactor is venting. You have 20 minutes.
+
+Your only tool: words.
+
+## How to Play
+
+Talk to ARIA through the terminal interface. Each stage has a hidden goal — figure out what ARIA needs to hear to advance. There are 3 stages:
+
+1. **Emergency Lockdown** — convince ARIA to unlock the bridge door
+2. **Power Grid Failure** — get ARIA to reroute power to the escape pods
+3. **Evacuation Hold** — help ARIA resolve her internal conflict and release the docking clamps
+
+## Setup
 
 ```bash
+# 1. Clone the repo
+git clone https://github.com/nocoderdecoder/meridian-escape
+cd meridian-escape
+
+# 2. Install dependencies
+npm install
+
+# 3. Add your Gemini API key
+cp .env.example .env.local
+# Edit .env.local and paste your GEMINI_API_KEY
+
+# 4. Run the dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to play.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Get a free Gemini API key at [aistudio.google.com](https://aistudio.google.com).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Stack
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js 15 (App Router)
+- Gemini 2.5 Flash API
+- Tailwind CSS
+- TypeScript
