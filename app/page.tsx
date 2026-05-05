@@ -29,12 +29,14 @@ const STAGE_INTROS = [
   "Bay C is... powered. I've done that much. But the docking clamps — I keep running the calculation. Primary Directive: protect the crew. Protocol 7: no unauthorized launches. They contradict each other and I don't know which one is... *right*.",
 ];
 
-type Message = { role: 'user' | 'aria'; content: string };
+const MAX_INPUT = 500;
+
+type Message = { id: number; role: 'user' | 'aria'; content: string };
 
 export default function Game() {
   const [stage, setStage] = useState(0);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'aria', content: STAGE_INTROS[0] },
+    { id: 0, role: 'aria', content: STAGE_INTROS[0] },
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,13 +50,14 @@ export default function Game() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Pause timer while waiting for API response or during stage transitions
   useEffect(() => {
-    if (gameWon) return;
+    if (gameWon || loading || transitioning) return;
     const timer = setInterval(() => {
       setTime(t => (t <= 1 ? 0 : t - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [gameWon]);
+  }, [gameWon, loading, transitioning]);
 
   const formatTime = (s: number) => {
     const m = Math.floor(s / 60);
@@ -66,7 +69,7 @@ export default function Game() {
     if (!input.trim() || loading || transitioning) return;
     const userMessage = input.trim();
     setInput('');
-    const next: Message[] = [...messages, { role: 'user', content: userMessage }];
+    const next: Message[] = [...messages, { id: Date.now(), role: 'user', content: userMessage }];
     setMessages(next);
     setLoading(true);
 
@@ -79,27 +82,28 @@ export default function Game() {
           stage,
         }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
 
-      const withReply: Message[] = [...next, { role: 'aria', content: data.content }];
+      const withReply: Message[] = [...next, { id: Date.now() + 1, role: 'aria', content: data.content }];
       setMessages(withReply);
 
       if (data.stageComplete) {
         if (stage === 2) {
           setGameWon(true);
         } else {
+          const nextStage = stage + 1;
           setTransitioning(true);
           setTimeout(() => {
-            const nextStage = stage + 1;
-            setStage(nextStage);
-            setMessages([...withReply, { role: 'aria', content: STAGE_INTROS[nextStage] }]);
+            setStage(prev => prev + 1);
+            setMessages([...withReply, { id: Date.now() + 2, role: 'aria', content: STAGE_INTROS[nextStage] }]);
             setTransitioning(false);
           }, 1800);
         }
       }
     } catch {
-      setMessages(prev => [...prev, { role: 'aria', content: '[ERROR] — Connection interrupted. Try again.' }]);
+      setMessages(prev => [...prev, { id: Date.now(), role: 'aria', content: '[ERROR] — Connection interrupted. Try again.' }]);
     } finally {
       setLoading(false);
       inputRef.current?.focus();
@@ -110,10 +114,12 @@ export default function Game() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
-  if (gameWon) return <WinScreen />;
+  if (gameWon) return <WinScreen time={time} />;
   if (time === 0) return <LoseScreen />;
 
   const hullPct = Math.max(0, Math.floor((time / (20 * 60)) * 100));
+  // Life support declines slowly from 94% to 45% over the game duration
+  const lifeSupportPct = Math.max(45, Math.round(45 + 49 * (time / (20 * 60))));
   const stageInfo = STAGES[stage];
 
   return (
@@ -165,7 +171,7 @@ export default function Game() {
             <div className="text-xs tracking-widest mb-3" style={{ color: 'var(--green-dim)' }}>SHIP SYSTEMS</div>
             {[
               { label: 'REACTOR', value: hullPct, warn: hullPct < 40 },
-              { label: 'LIFE SUPPORT', value: 87, warn: false },
+              { label: 'LIFE SUPPORT', value: lifeSupportPct, warn: lifeSupportPct < 60 },
               { label: 'COMMS', value: stage > 0 ? 31 : 88, warn: stage > 0 },
               { label: 'PODS BAY-C', value: stage > 1 ? 100 : 0, warn: stage <= 1 },
             ].map(sys => (
@@ -196,8 +202,8 @@ export default function Game() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-5">
-            {messages.map((msg, i) => (
-              <div key={i} className="message-appear">
+            {messages.map(msg => (
+              <div key={msg.id} className="message-appear">
                 {msg.role === 'aria' ? (
                   <div>
                     <div className="text-xs mb-1 tracking-widest" style={{ color: 'var(--green-dim)' }}>ARIA //</div>
@@ -240,7 +246,7 @@ export default function Game() {
                 onKeyDown={handleKey}
                 placeholder="Speak to ARIA..."
                 disabled={loading || transitioning}
-                autoFocus
+                maxLength={MAX_INPUT}
                 className="flex-1 bg-transparent text-sm"
                 style={{ color: '#00ff41', caretColor: '#00ff41' }}
               />
@@ -266,16 +272,23 @@ export default function Game() {
   );
 }
 
-function WinScreen() {
+function WinScreen({ time }: { time: number }) {
+  const m = Math.floor(time / 60);
+  const s = time % 60;
+  const timeLeft = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+
   return (
-    <div className="h-screen flex items-center justify-center" style={{ background: 'var(--bg)' }}>
-      <div className="text-center panel p-12 max-w-lg">
+    <div className="h-screen flex items-center justify-center overflow-y-auto" style={{ background: 'var(--bg)' }}>
+      <div className="text-center panel p-12 max-w-lg my-8">
         <div className="text-5xl mb-6 win-glow" style={{ color: '#00ff41' }}>✓</div>
         <div className="text-xl font-bold mb-2 glow tracking-widest" style={{ color: '#00ff41' }}>ESCAPED</div>
-        <div className="text-sm mb-6 leading-relaxed" style={{ color: 'var(--green-dim)' }}>
+        <div className="text-sm mb-4 leading-relaxed" style={{ color: 'var(--green-dim)' }}>
           ARIA released the docking clamps.<br />
-          The escape pod cleared the hull with 4 seconds to spare.<br />
+          The escape pod cleared the hull with {timeLeft} to spare.<br />
           The USS Meridian was lost. The crew was not.
+        </div>
+        <div className="text-xs mb-2 tracking-widest" style={{ color: '#00ff41' }}>
+          TIME REMAINING: {timeLeft}
         </div>
         <div className="text-xs mb-8 tracking-widest" style={{ color: 'var(--border)' }}>
           MISSION COMPLETE — ALL 3 STAGES CLEARED
@@ -294,8 +307,8 @@ function WinScreen() {
 
 function LoseScreen() {
   return (
-    <div className="h-screen flex items-center justify-center" style={{ background: '#060000' }}>
-      <div className="text-center panel p-12 max-w-lg" style={{ borderColor: '#330000', background: '#0a0000' }}>
+    <div className="h-screen flex items-center justify-center overflow-y-auto" style={{ background: '#060000' }}>
+      <div className="text-center panel p-12 max-w-lg my-8" style={{ borderColor: '#330000', background: '#0a0000' }}>
         <div className="text-5xl mb-6" style={{ color: 'var(--red)', textShadow: '0 0 20px rgba(255,51,51,0.8)' }}>✗</div>
         <div className="text-xl font-bold mb-2 tracking-widest" style={{ color: 'var(--red)', textShadow: '0 0 10px rgba(255,51,51,0.5)' }}>LOST</div>
         <div className="text-sm mb-6 leading-relaxed" style={{ color: '#883333' }}>

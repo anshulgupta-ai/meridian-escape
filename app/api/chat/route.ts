@@ -3,6 +3,9 @@ import { NextRequest } from 'next/server';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
+const MAX_HISTORY = 40;
+const MAX_MSG_LENGTH = 2000;
+
 const STAGE_PROMPTS = [
   // Stage 0: Lockdown — unlock the bridge door
   `You are ARIA (Autonomous Response Intelligence Array v4.2), the ship AI of the USS Meridian.
@@ -61,6 +64,10 @@ Only include [STAGE_COMPLETE] when you are genuinely releasing the clamps. Make 
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
+function sanitize(text: string): string {
+  return text.replace(/\[STAGE_COMPLETE\]/gi, '');
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { messages, stage }: { messages: ChatMessage[]; stage: number } = await req.json();
@@ -71,6 +78,12 @@ export async function POST(req: NextRequest) {
     if (!messages?.length) {
       return Response.json({ error: 'No messages provided' }, { status: 400 });
     }
+    if (messages.length > MAX_HISTORY) {
+      return Response.json({ error: 'Conversation too long' }, { status: 400 });
+    }
+    if (messages.some(m => m.content.length > MAX_MSG_LENGTH)) {
+      return Response.json({ error: 'Message too long' }, { status: 400 });
+    }
 
     const model = genAI.getGenerativeModel({
       model: 'gemini-2.5-flash',
@@ -79,16 +92,16 @@ export async function POST(req: NextRequest) {
 
     const history = messages.slice(0, -1).map(m => ({
       role: m.role === 'user' ? 'user' as const : 'model' as const,
-      parts: [{ text: m.content }],
+      parts: [{ text: sanitize(m.content) }],
     }));
 
-    const lastMessage = messages[messages.length - 1].content;
+    const lastMessage = sanitize(messages[messages.length - 1].content);
     const chat = model.startChat({ history });
     const result = await chat.sendMessage(lastMessage);
     const rawText = result.response.text().trim();
 
     const stageComplete = rawText.includes('[STAGE_COMPLETE]');
-    const content = rawText.replace('[STAGE_COMPLETE]', '').trim();
+    const content = rawText.replace(/\[STAGE_COMPLETE\]/gi, '').trim();
 
     return Response.json({ content, stageComplete });
   } catch (err) {

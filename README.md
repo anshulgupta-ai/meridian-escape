@@ -38,7 +38,7 @@ Get a free Gemini API key at [aistudio.google.com](https://aistudio.google.com).
 
 ## Stack
 
-- Next.js 15 (App Router)
+- Next.js 16 (App Router)
 - Gemini 2.5 Flash API
 - Tailwind CSS
 - TypeScript
