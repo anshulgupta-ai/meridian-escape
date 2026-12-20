@@ -18,7 +18,7 @@ Talk to ARIA through the terminal interface. Each stage has a hidden goal — fi
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/nocoderdecoder/meridian-escape
+git clone https://github.com/anshulgupta-ai/meridian-escape
 cd meridian-escape
 
 # 2. Install dependencies
